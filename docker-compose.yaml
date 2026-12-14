@@ -25,7 +25,7 @@ services:
   
   postgres:
     image: postgres:15.3
-    container_name: postgres-jarvis
+    container_name: postgres-cortex
     restart: on-failure:0
     environment:
       POSTGRES_USER: jarvis
@@ -43,15 +43,15 @@ services:
 
   redis:
     image: redis:7.0.11
-    container_name: redis-jarvis
+    container_name: redis-cortex
     restart: on-failure:0
     ports:
       - 6379:6379
     volumes:
       - ./redis_data:/data
-    command: redis-server --requirepass jarvis --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: redis-server --requirepass cortex --maxmemory 256mb --maxmemory-policy allkeys-lru
     environment:
-      REDISCLI_AUTH: jarvis
+      REDISCLI_AUTH: cortex
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -60,11 +60,12 @@ services:
 
   localstack:
     image: localstack/localstack
-    container_name: localstack-jarvis
+    container_name: localstack-cortex
     ports:
       - 4566:4566
     environment:
-      SERVICES: s3,sqs
+      SERVICES: s3,sqs,sts
+      PERSISTENCE: 1
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_API_KEY}
     volumes:
       - ./localstack_data:/var/lib/localstack

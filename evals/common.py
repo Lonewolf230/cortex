@@ -1,6 +1,6 @@
 '''
-    Shared setup for the eval scripts. Call setup() BEFORE importing anything from jarvis:
-    jarvis.settings reads the environment at import time, so this is what points the app at an
+    Shared setup for the eval scripts. Call setup() BEFORE importing anything from cortex:
+    cortex.settings reads the environment at import time, so this is what points the app at an
     eval-only Weaviate collection and a throwaway vault. The real Notes collection and vault are never touched.
 '''
 import argparse

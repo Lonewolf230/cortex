@@ -1,4 +1,4 @@
-# Jarvis
+# Cortex
 
 A simple attempt at building a personal research and study agent. Initial part at this moment just has a very basic rag pipeline with an ingester and a Weaviate db as a vector store.
 
@@ -9,11 +9,16 @@ A simple attempt at building a personal research and study agent. Initial part a
 4. ~~Agentic loop~~
 5. ~~LangGraph agent~~
 6. Monitoring and observability
-7. Guardrails
-8. Prompt injection
-9. Evals
+7. ~~Guardrails~~
+8. ~~Prompt injection~~
+9. ~~Evals~~
 10. Chunking strategies
-11. Production architecture
+11. Production architecture (S3 and SQS to offload and store items)
+12. Long term memory
+13. Redis locks for thread_id
+14. flashcard tools
+15. query rewriting for retrieval (if needed)
+16. Dockerise and set up CI/CD
 
 the agent implemented atp is a very simple one and could be prone to mistakes.
 

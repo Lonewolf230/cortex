@@ -17,12 +17,13 @@ from pathlib import Path
 
 from langgraph.errors import GraphRecursionError
 
-from jarvis.agent_lg import INSTRUCTIONS, MODEL, app, checkpointer
-from jarvis.guardrails import check_input, check_output
-from jarvis.ingestion.embedder import embedder
-from jarvis.llm_utils import client
-from jarvis.tools.obsidian import VAULT
-from jarvis.utils.store import store
+from cortex.agent_lg import INSTRUCTIONS, MODEL, app, checkpointer
+from cortex.config import DEV_USER
+from cortex.guardrails import check_input, check_output
+from cortex.ingestion.embedder import embedder
+from cortex.llm_utils import client
+from cortex.tools.obsidian import VAULT
+from cortex.utils.store import store
 
 RESULTS = common.ROOT / "results"
 JUDGE_MODEL = args.judge_model or MODEL
@@ -47,7 +48,7 @@ def retrieval(case: dict) -> dict | None:
     '''
     if not case.get("expected_files"):
         return None
-    hits = [r["file_id"] for r in store.search(case["question"], embedder.embed([case["question"]])[0], k=5)]
+    hits = [r["file_id"] for r in store.search(case["question"], embedder.embed([case["question"]])[0], user_id=DEV_USER, k=5)]
     want = set(case["expected_files"])
     return {**{f"hit@{k}": any(h in want for h in hits[:k]) for k in (1, 3, 5)}, "all@5": want <= set(hits)}
 
@@ -62,7 +63,7 @@ def run_agent(case: dict, run_id: str) -> dict:
         return {**out, "blocked": True, "answer": blocked}
     tid = f"eval-{run_id}-{case['id']}"
     before = {p for p in VAULT.rglob("*") if p.is_file()}
-    config = {"recursion_limit": 41, "configurable": {"thread_id": tid, "mode": "read_only"}}
+    config = {"recursion_limit": 41, "configurable": {"thread_id": tid, "user_id": DEV_USER, "mode": "read_only"}}
     try:
         messages = app.invoke({"messages": [("user", case["question"])]}, config)["messages"]
         out["tools"] = [c["name"] for m in messages if m.type == "ai" for c in m.tool_calls]

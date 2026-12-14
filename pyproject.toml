@@ -1,5 +1,5 @@
 [project]
-name = "jarvis"
+name = "cortex"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -8,6 +8,7 @@ dependencies = [
     "boto3>=1.43.114",
     "detect-secrets>=1.5.0",
     "fastapi>=0.166.0",
+    "fonttools>=4.69.1",
     "langchain>=1.4.6",
     "langchain-community>=0.4.2",
     "langchain-openai>=1.7.2",

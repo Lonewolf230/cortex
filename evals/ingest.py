@@ -6,13 +6,13 @@ import common
 
 args, suite = common.setup()
 
-from jarvis.settings import settings
+from cortex.settings import settings
 
 # this script deletes a collection: never let it near the real one
 assert settings.COLLECTION.startswith("Eval"), f"refusing to touch collection {settings.COLLECTION}"
 
-from jarvis.ingestion.ingester import Ingester
-from jarvis.utils import store as store_module
+from cortex.ingestion.ingester import Ingester
+from cortex.utils import store as store_module
 
 ALLOWED = {".pdf", ".docx", ".txt", ".md"}
 

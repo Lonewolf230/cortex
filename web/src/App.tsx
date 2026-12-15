@@ -2,41 +2,20 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Menu } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Chat } from './components/Chat'
+import { Login } from './components/Login'
 import { Sidebar } from './components/Sidebar'
 import { Select } from './components/ui'
-import { getConfig } from './lib/api'
+import { getConfig, getMe, setSignedOutHandler, signOut } from './lib/api'
 import { MODE_LABELS } from './lib/labels'
-import type { Config } from './lib/types'
+import type { Config, User } from './lib/types'
 import { useChat } from './lib/useChat'
 
-export default function App() {
-  const [config, setConfig] = useState<Config | null>(null)
-  const [unreachable, setUnreachable] = useState(false)
+function Workspace({ config, user, onSignOut }: { config: Config; user: User; onSignOut: () => void }) {
   const [mode, setMode] = useState('safe')
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState(config.default_model)
   const [version, setVersion] = useState(0) // bumps when a conversation is saved, so the sidebar list reloads
   const [menu, setMenu] = useState(false)
   const chat = useChat(mode, model, () => setVersion((v) => v + 1))
-
-  useEffect(() => {
-    getConfig()
-      .then((c) => {
-        setConfig(c)
-        setModel(c.default_model)
-      })
-      .catch(() => setUnreachable(true))
-  }, [])
-
-  if (unreachable)
-    return (
-      <main className="mx-auto max-w-[56ch] p-8">
-        <h1 className="font-serif text-2xl font-medium">Can't reach the Cortex API</h1>
-        <p className="mt-3 text-muted">
-          Start it from the project folder with <code>uv run python -m cortex.api</code>, then reload this page.
-        </p>
-      </main>
-    )
-  if (!config) return null
 
   const open = (id: string) => {
     chat.open(id).catch(chat.reset) // a thread that no longer exists falls back to a new chat
@@ -47,7 +26,9 @@ export default function App() {
       config={config}
       threadId={chat.threadId}
       version={version}
+      email={user.email}
       onOpen={open}
+      onSignOut={onSignOut}
       onNew={() => {
         chat.reset()
         setMenu(false)
@@ -87,8 +68,49 @@ export default function App() {
             )}
           </div>
         </header>
-        <Chat turns={chat.turns} busy={chat.busy} onSend={chat.send} onResume={chat.resume} />
+        <Chat turns={chat.turns} vault={config.vault_name} busy={chat.busy} onSend={chat.send} onResume={chat.resume} />
       </main>
     </div>
+  )
+}
+
+export default function App() {
+  const [config, setConfig] = useState<Config | null>(null)
+  const [unreachable, setUnreachable] = useState(false)
+  const [user, setUser] = useState<User | null | undefined>(undefined) // undefined: still finding out
+
+  useEffect(() => {
+    // the session can end under the page (expired, signed out elsewhere): go back to the sign-in screen
+    setSignedOutHandler(() => setUser(null))
+    getConfig()
+      .then((c) => {
+        setConfig(c)
+        return getMe().then(setUser, () => setUser(null))
+      })
+      .catch(() => setUnreachable(true))
+  }, [])
+
+  if (unreachable)
+    return (
+      <main className="mx-auto max-w-[56ch] p-8">
+        <h1 className="font-serif text-2xl font-medium">Can't reach the Cortex API</h1>
+        <p className="mt-3 text-muted">
+          Start it from the project folder with <code>uv run python -m cortex.api</code>, then reload this page.
+        </p>
+      </main>
+    )
+  if (!config || user === undefined) return null
+  if (!user) return <Login canRegister={config.allow_registration} onSignedIn={setUser} />
+  // keyed by the account: signing in as someone else starts with no chat, list or draft of the last one
+  return (
+    <Workspace
+      key={user.id}
+      config={config}
+      user={user}
+      onSignOut={() => {
+        signOut().catch(() => {})
+        setUser(null)
+      }}
+    />
   )
 }

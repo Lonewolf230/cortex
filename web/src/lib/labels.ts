@@ -11,6 +11,8 @@ const TOOLS: Record<string, { now: string; past: string; skipped: string }> = {
   web_search: { now: 'Searching the web', past: 'searched the web', skipped: 'did not search the web' },
   read_note: { now: 'Reading a note', past: 'read a note', skipped: 'did not read a note' },
   write_note: { now: 'Saving a note', past: 'saved a note', skipped: 'did not save the note' },
+  remember: { now: 'Saving a memory', past: 'saved a memory', skipped: 'did not save a memory' },
+  forget: { now: 'Removing a memory', past: 'removed a memory', skipped: 'did not remove a memory' },
   list_notes: { now: 'Listing your notes', past: 'listed your notes', skipped: 'did not list your notes' },
 }
 
@@ -23,7 +25,7 @@ export const toolDone = (step: Step) => (step.declined ? (TOOLS[step.name]?.skip
 /** What the call was about: the query for a search, the note for a note tool. */
 export function stepDetail(step: Step): string {
   const a = step.args
-  return String(a.user_query ?? a.query ?? a.name ?? '')
+  return String(a.user_query ?? a.query ?? a.name ?? a.fact ?? '')
 }
 
 export const STATUS_LABELS: Record<DocStatus, string> = {
@@ -35,18 +37,6 @@ export const STATUS_LABELS: Record<DocStatus, string> = {
 }
 
 export const isActive = (s: DocStatus) => s === 'pending_upload' || s === 'uploaded' || s === 'processing'
-
-/** "documents/…" and "uploads/…" are storage paths; show the file name. Web results show their host. */
-export function sourceLabel(source: string): string {
-  if (/^https?:\/\//.test(source)) {
-    try {
-      return new URL(source).hostname.replace(/^www\./, '')
-    } catch {
-      return source
-    }
-  }
-  return source.replace(/^uploads\//, '').replace(/^documents\/[^/]+\//, '')
-}
 
 export function formatSize(bytes: number | null): string {
   if (bytes == null) return ''

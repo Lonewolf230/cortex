@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { listConversations } from '../lib/api'
 import type { Config, Conversation } from '../lib/types'
 import { Documents } from './Documents'
+import { Memory } from './Memory'
 import { btn } from './ui'
 
 const tab =
@@ -68,14 +69,18 @@ export function Sidebar({
   config,
   threadId,
   version,
+  email,
   onOpen,
   onNew,
+  onSignOut,
 }: {
   config: Config
   threadId: string | null
   version: number
+  email: string
   onOpen: (id: string) => void
   onNew: () => void
+  onSignOut: () => void
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -93,6 +98,9 @@ export function Sidebar({
           <Tabs.Trigger value="documents" className={tab}>
             Documents
           </Tabs.Trigger>
+          <Tabs.Trigger value="memory" className={tab}>
+            Memory
+          </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="chats" className="flex min-h-0 flex-1 flex-col">
           <Chats threadId={threadId} version={version} onOpen={onOpen} />
@@ -100,7 +108,18 @@ export function Sidebar({
         <Tabs.Content value="documents" className="flex min-h-0 flex-1 flex-col">
           <Documents config={config} />
         </Tabs.Content>
+        <Tabs.Content value="memory" className="flex min-h-0 flex-1 flex-col">
+          <Memory limit={config.memory_limit} />
+        </Tabs.Content>
       </Tabs.Root>
+      <div className="flex items-center justify-between gap-2 border-t border-rule px-3 py-2">
+        <span className="min-w-0 truncate text-[13px] text-muted" title={email}>
+          {email}
+        </span>
+        <button className="shrink-0 text-[13px] text-accent underline underline-offset-2" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
     </div>
   )
 }

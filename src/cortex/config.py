@@ -1,6 +1,6 @@
 SENSITIVE = {
     "write_note",
-    "web_search"
+    "web_search",
 }
 
 MODES = {

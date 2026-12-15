@@ -1,0 +1,12 @@
+.git
+.venv
+.vscode
+.env
+**/__pycache__
+*.log
+*_data
+web
+docs
+evals
+northstar*
+to-do.md

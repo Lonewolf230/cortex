@@ -2,6 +2,7 @@
     The S3 side of uploads. The browser uploads straight to S3 with a presigned POST; the API never handles the file's bytes.
 '''
 import json
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -14,6 +15,7 @@ logger = setup_logger('storage')
 
 BUCKET = settings.S3_BUCKET
 UPLOAD_EXPIRES = 600  # seconds the upload URL stays valid
+DOWNLOAD_EXPIRES = 300  # seconds a download link stays valid
 QUEUE = "cortex-ingest"
 VISIBILITY_TIMEOUT = 300  # seconds a worker has for one file before SQS hands the message to another; keep above the slowest file
 MAX_RECEIVES = 3  # a message that fails this often moves to the dead-letter queue
@@ -27,6 +29,9 @@ _aws = dict(
 # path style (host/bucket/key): LocalStack on localhost has no bucket.localhost name to resolve
 s3 = boto3.client("s3", **_aws, config=Config(signature_version="s3v4", s3={"addressing_style": "path" if settings.AWS_ENDPOINT_URL else "auto"}))
 sqs = boto3.client("sqs", **_aws)
+# presigned links go to the browser, so they are signed for the address the browser reaches (signing makes no network call)
+_public = {**_aws, "endpoint_url": settings.AWS_PUBLIC_ENDPOINT_URL or _aws["endpoint_url"]}
+s3_public = boto3.client("s3", **_public, config=Config(signature_version="s3v4", s3={"addressing_style": "path" if _public["endpoint_url"] else "auto"}))
 
 
 def ensure_bucket() -> None:
@@ -74,11 +79,21 @@ def presigned_post(key: str, content_type: str) -> dict:
         {"url", "fields"} for one upload to `key`. S3 itself rejects a file over MAX_UPLOAD_BYTES or with another Content-Type,
         so an oversized or mislabelled upload never lands in the bucket.
     '''
-    return s3.generate_presigned_post(
+    return s3_public.generate_presigned_post(
         BUCKET, key,
         Fields={"Content-Type": content_type},
         Conditions=[{"Content-Type": content_type}, ["content-length-range", 1, settings.MAX_UPLOAD_BYTES]],
         ExpiresIn=UPLOAD_EXPIRES)
+
+
+def presigned_get(key: str, filename: str) -> str:
+    '''
+        A short-lived link that opens one file. Made when the user clicks a source, never stored: it works for anyone who has it until it expires.
+    '''
+    return s3_public.generate_presigned_url(
+        "get_object", ExpiresIn=DOWNLOAD_EXPIRES,
+        # inline: the browser shows a pdf or text instead of saving it; the name is the one the user uploaded
+        Params={"Bucket": BUCKET, "Key": key, "ResponseContentDisposition": f"inline; filename*=UTF-8''{quote(filename)}"})
 
 
 def delete_object(key: str) -> None:

@@ -17,8 +17,8 @@ class Store():
 
     def __init__(self):
         self.client = weaviate.connect_to_local(
-            port=8080,
-            host="localhost"
+            port=settings.WEAVIATE_PORT,
+            host=settings.WEAVIATE_HOST
         )
         if not self.client.collections.exists(COLLECTION):
             # self_provided: we send our own OpenAI vectors, Weaviate does not embed

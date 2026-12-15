@@ -8,7 +8,7 @@ from pathlib import Path
 
 from psycopg.rows import dict_row
 
-from cortex.agent_lg import pool
+from cortex.db import pool
 
 COLUMNS = "id, filename, content_type, size_bytes, status, error, chunk_count, created_at, updated_at"  # s3_key stays internal
 

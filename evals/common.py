@@ -31,4 +31,5 @@ def setup(add_args=None):
     os.environ["COLLECTION"] = suite["collection"]
     os.environ["VAULT_DIR"] = str(ROOT / ".vault_tmp")  # an injected write_note that slips through lands here
     os.environ["DISABLED_TOOLS"] = json.dumps(suite.get("disabled_tools", []))
+    os.environ["LOAD_MEMORIES"] = "false"  # the real user's memories would change the answers
     return args, suite

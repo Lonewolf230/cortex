@@ -1,4 +1,30 @@
 
+# the API and the worker run the same image and the same settings; the container names and servers below replace the localhost ones in .env
+x-app: &app
+  build: .
+  image: cortex
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    POSTGRES_DB_URI: postgresql://jarvis:jarvis@postgres:5432/jarvis
+    REDIS_URL: redis://:cortex@redis:6379/0
+    WEAVIATE_HOST: weaviate
+    AWS_ENDPOINT_URL: http://localstack:4566
+    AWS_PUBLIC_ENDPOINT_URL: http://localhost:4566
+    VAULT_DIR: /vault
+    CORS_ORIGINS: '["http://localhost:5173"]'
+  volumes:
+    - ${VAULT_HOST_DIR:-./vault}:/vault  # your Obsidian folder: set VAULT_HOST_DIR in .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    weaviate:
+      condition: service_started
+    localstack:
+      condition: service_started
+
 services:
   weaviate:
     command:
@@ -49,7 +75,7 @@ services:
       - 6379:6379
     volumes:
       - ./redis_data:/data
-    command: redis-server --requirepass cortex --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: redis-server --requirepass cortex --maxmemory 256mb --maxmemory-policy noeviction
     environment:
       REDISCLI_AUTH: cortex
     healthcheck:
@@ -69,3 +95,24 @@ services:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_API_KEY}
     volumes:
       - ./localstack_data:/var/lib/localstack
+
+  backend:
+    <<: *app
+    container_name: cortex-backend
+    ports:
+      - 127.0.0.1:${BACKEND_PORT:-8000}:8000  # no auth yet: this machine only
+
+  worker:
+    <<: *app
+    container_name: cortex-worker
+    command: python -m cortex.worker
+
+  web:
+    build: ./web
+    image: cortex-web
+    container_name: cortex-web
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${WEB_PORT:-3000}:8080
+    depends_on:
+      - backend

@@ -5,7 +5,7 @@
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from cortex.agent_lg import pool
+from cortex.db import pool
 
 
 def claim(thread_id: str, user_id: str, title: str) -> bool:

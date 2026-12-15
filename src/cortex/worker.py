@@ -11,7 +11,7 @@ from urllib.parse import unquote_plus
 
 from pypdf.errors import PyPdfError
 
-from cortex import documents, storage
+from cortex import documents, schema, storage
 from cortex.ingestion.ingester import Ingester
 from cortex.logger import setup_logger
 from cortex.utils.store import store
@@ -51,6 +51,7 @@ def handle(message: dict) -> None:
 
 
 def main() -> None:
+    schema.init()
     queue = storage.ensure_queue()
     logger.info("Worker started")
     while True:

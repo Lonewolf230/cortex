@@ -59,11 +59,13 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string) => v
 
 export function Chat({
   turns,
+  vault,
   busy,
   onSend,
   onResume,
 }: {
   turns: Turn[]
+  vault: string
   busy: boolean
   onSend: (text: string) => void
   onResume: (approve: boolean) => void
@@ -95,7 +97,7 @@ export function Chat({
               </p>
             </div>
           ) : (
-            turns.map((t) => <TurnView key={t.id} turn={t} busy={busy} onResume={onResume} />)
+            turns.map((t) => <TurnView key={t.id} turn={t} vault={vault} busy={busy} onResume={onResume} />)
           )}
         </div>
       </div>

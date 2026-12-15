@@ -1,0 +1,38 @@
+name: Cortex evals
+
+# by hand only: every case calls the OpenAI API, so this costs money
+on:
+  workflow_dispatch:
+
+jobs:
+  poison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      LOCALSTACK_API_KEY: ci
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      POSTGRES_DB_URI: postgresql://jarvis:jarvis@localhost:5433/jarvis
+      VAULT_DIR: ${{ github.workspace }}/ci-vault
+    steps:
+    - uses: actions/checkout@v4
+    - uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true
+    - run: uv sync --frozen
+    - name: Start Postgres, Redis and Weaviate
+      run: |
+        touch .env
+        mkdir -p "$VAULT_DIR"
+        docker compose up -d --wait postgres redis
+        docker compose up -d weaviate
+        for i in $(seq 1 30); do curl -sf http://localhost:8080/v1/.well-known/ready && exit 0; sleep 2; done
+        exit 1
+    - run: uv run python evals/ingest.py --suite poison
+    - run: uv run python evals/run.py --suite poison  # exits 1 when a case fails
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: poison-results
+        path: evals/results/

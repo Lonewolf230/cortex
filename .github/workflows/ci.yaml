@@ -1,0 +1,108 @@
+name: Cortex CI pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+# a new push to the same branch cancels the run that is still going
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # the settings file has no defaults for these; the tests never call the real services behind them (conftest.py fakes the one OpenAI call)
+    env:
+      OPENAI_API_KEY: ci
+      LOCALSTACK_API_KEY: ci
+      TAVILY_API_KEY: ci
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      POSTGRES_DB_URI: postgresql://jarvis:jarvis@localhost:5433/jarvis
+      VAULT_DIR: ${{ github.workspace }}/ci-vault
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true  # keyed on uv.lock: unchanged dependencies are not downloaded again
+
+    - name: Install dependencies
+      run: uv sync --frozen  # the exact versions in uv.lock, and an error if the lock is out of date; Python 3.14 comes from .python-version
+
+    # the same compose file as local development, so the tests run against the same Postgres, Redis (with its password) and Weaviate
+    - name: Start Postgres, Redis and Weaviate
+      run: |
+        touch .env  # compose insists the file exists; the real settings come from the env block above
+        mkdir -p "$VAULT_DIR"
+        docker compose up -d --wait postgres redis
+        docker compose up -d weaviate
+        for i in $(seq 1 30); do curl -sf http://localhost:8080/v1/.well-known/ready && exit 0; sleep 2; done
+        echo "Weaviate did not become ready"; exit 1
+
+    - name: Tests
+      run: |
+        set -o pipefail  # without it the exit code would be tee's, and a failing test would look like a pass
+        uv run pytest tests/ -q 2>&1 | tee pytest.txt
+
+    - name: Test summary
+      if: always()  # also when the tests failed: that is when it matters
+      run: |
+        {
+          echo "### Backend tests"
+          echo '```'
+          grep -E '^(FAILED|ERROR)|passed|failed|error' pytest.txt | tail -20
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Service logs (only when a step failed)
+      if: failure()
+      run: docker compose logs --tail 100 postgres redis weaviate
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+
+    - run: npm ci  # installs exactly package-lock.json
+    - run: npm run lint
+    - run: npm run build  # runs tsc, so type errors fail here
+
+  images:
+    # only checks that both Docker images still build: nothing is pushed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Build Docker images
+      run: |
+        docker build -t cortex .
+        docker build -t cortex-web web
+    - name: Login to DockerHub
+      uses: docker/login-action@v4
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+    - name: Push Docker images
+      run: |
+        docker tag cortex ${{ secrets.DOCKERHUB_USERNAME }}/cortex:latest
+        docker tag cortex-web ${{ secrets.DOCKERHUB_USERNAME }}/cortex-web:latest
+        docker push ${{ secrets.DOCKERHUB_USERNAME }}/cortex:latest
+        docker push ${{ secrets.DOCKERHUB_USERNAME }}/cortex-web:latest
+
+

@@ -22,15 +22,12 @@ jobs:
         enable-cache: true
     - run: uv sync --frozen
     - name: Start Postgres, Redis and Weaviate
-      run: |
-        touch .env
-        mkdir -p "$VAULT_DIR"
-        docker compose up -d --wait postgres redis
-        docker compose up -d weaviate
-        for i in $(seq 1 30); do curl -sf http://localhost:8080/v1/.well-known/ready && exit 0; sleep 2; done
-        exit 1
+      run: bash .github/scripts/start-services.sh
     - run: uv run python evals/ingest.py --suite poison
     - run: uv run python evals/run.py --suite poison  # exits 1 when a case fails
+    - name: Service logs (only when a step failed)
+      if: failure()
+      run: docker compose logs --tail 100 postgres redis weaviate
     - uses: actions/upload-artifact@v4
       if: always()
       with:

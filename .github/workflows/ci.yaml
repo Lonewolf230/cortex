@@ -36,13 +36,7 @@ jobs:
 
     # the same compose file as local development, so the tests run against the same Postgres, Redis (with its password) and Weaviate
     - name: Start Postgres, Redis and Weaviate
-      run: |
-        touch .env  # compose insists the file exists; the real settings come from the env block above
-        mkdir -p "$VAULT_DIR"
-        docker compose up -d --wait postgres redis
-        docker compose up -d weaviate
-        for i in $(seq 1 30); do curl -sf http://localhost:8080/v1/.well-known/ready && exit 0; sleep 2; done
-        echo "Weaviate did not become ready"; exit 1
+      run: bash .github/scripts/start-services.sh
 
     - name: Tests
       run: |

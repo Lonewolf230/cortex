@@ -19,7 +19,7 @@ approval_logger = setup_logger('approval')
 
 from cortex.guardrails import CANARY, check_input, check_output
 from cortex.settings import settings
-from cortex import memory
+from cortex import memory, schema
 from cortex.tools.tools import web_search, search_documents, remember, forget, make_flashcards, untrusted
 from cortex.tools.obsidian import write_note,read_note,list_notes
 from cortex.settings import settings
@@ -33,7 +33,8 @@ atexit.register(store.close)
 checkpointer = PostgresSaver(pool)
 
 
-with schema_lock():
+schema.init()  # the app's tables: memories and flashcards need them in the CLI and the evals too; the API and the worker call it as well, and it is safe to run again
+with schema_lock():  # a separate call: schema.init takes this same lock, so it must not run inside the block
     checkpointer.setup()
 
 tools = [t for t in (tool(web_search), tool(search_documents),tool(write_note),tool(read_note),tool(list_notes),tool(remember),tool(forget),tool(make_flashcards)) if t.name not in settings.DISABLED_TOOLS]

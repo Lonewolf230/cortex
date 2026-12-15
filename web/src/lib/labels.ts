@@ -13,6 +13,7 @@ const TOOLS: Record<string, { now: string; past: string; skipped: string }> = {
   write_note: { now: 'Saving a note', past: 'saved a note', skipped: 'did not save the note' },
   remember: { now: 'Saving a memory', past: 'saved a memory', skipped: 'did not save a memory' },
   forget: { now: 'Removing a memory', past: 'removed a memory', skipped: 'did not remove a memory' },
+  make_flashcards: { now: 'Making flashcards', past: 'made flashcards', skipped: 'did not make flashcards' },
   list_notes: { now: 'Listing your notes', past: 'listed your notes', skipped: 'did not list your notes' },
 }
 
@@ -25,7 +26,7 @@ export const toolDone = (step: Step) => (step.declined ? (TOOLS[step.name]?.skip
 /** What the call was about: the query for a search, the note for a note tool. */
 export function stepDetail(step: Step): string {
   const a = step.args
-  return String(a.user_query ?? a.query ?? a.name ?? a.fact ?? '')
+  return String(a.user_query ?? a.query ?? a.name ?? a.fact ?? a.title ?? '')
 }
 
 export const STATUS_LABELS: Record<DocStatus, string> = {

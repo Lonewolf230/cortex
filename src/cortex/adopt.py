@@ -11,7 +11,7 @@ from cortex.db import pool
 from cortex.settings import settings
 from cortex.utils.store import store
 
-TABLES = ("conversations", "documents", "memories")
+TABLES = ("conversations", "documents", "memories", "decks", "cards")
 
 
 def main(email: str) -> None:

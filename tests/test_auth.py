@@ -117,6 +117,21 @@ def test_logout_stops_the_access_token_that_is_still_valid(made):
     assert copy.post("/auth/refresh").status_code == 401
 
 
+def test_logout_still_revokes_through_the_access_token_when_the_refresh_path_fails(made, monkeypatch):
+    from redis.exceptions import RedisError
+    client, _ = signed_up(made)
+    access = client.cookies["cortex_access"]
+
+    def broken(*a, **k):
+        raise RedisError("boom")
+
+    monkeypatch.setattr(auth.r, "getdel", broken)  # only the refresh-token path uses GETDEL
+    assert client.post("/auth/logout").status_code == 204
+    monkeypatch.undo()
+    copy = TestClient(api, headers=HEADERS, cookies={"cortex_access": access})
+    assert copy.get("/auth/me").status_code == 401  # the family was revoked by the second path
+
+
 def test_users_cannot_see_or_change_each_others_data(made):
     a, _ = signed_up(made)
     b, _ = signed_up(made)

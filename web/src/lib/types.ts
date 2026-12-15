@@ -31,6 +31,11 @@ export type Doc = {
 
 export type Memory = { id: number; text: string; source: 'agent' | 'user'; created_at: string; updated_at: string }
 
+export type Deck = { id: string; title: string; created_at: string; cards: number; due: number }
+
+// One flashcard. `due` is when it next comes up for review.
+export type Card = { id: string; deck_id: string; front: string; back: string; source: string; due: string; created_at: string }
+
 export type Upload = { url: string; fields: Record<string, string> }
 
 // A tool call the agent is waiting on a yes or no for.

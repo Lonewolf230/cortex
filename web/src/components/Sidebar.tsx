@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { listConversations } from '../lib/api'
 import type { Config, Conversation } from '../lib/types'
+import { Cards } from './Cards'
 import { Documents } from './Documents'
 import { Memory } from './Memory'
 import { btn } from './ui'
@@ -101,6 +102,9 @@ export function Sidebar({
           <Tabs.Trigger value="memory" className={tab}>
             Memory
           </Tabs.Trigger>
+          <Tabs.Trigger value="cards" className={tab}>
+            Cards
+          </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="chats" className="flex min-h-0 flex-1 flex-col">
           <Chats threadId={threadId} version={version} onOpen={onOpen} />
@@ -110,6 +114,9 @@ export function Sidebar({
         </Tabs.Content>
         <Tabs.Content value="memory" className="flex min-h-0 flex-1 flex-col">
           <Memory limit={config.memory_limit} />
+        </Tabs.Content>
+        <Tabs.Content value="cards" className="flex min-h-0 flex-1 flex-col">
+          <Cards />
         </Tabs.Content>
       </Tabs.Root>
       <div className="flex items-center justify-between gap-2 border-t border-rule px-3 py-2">

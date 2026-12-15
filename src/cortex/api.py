@@ -31,7 +31,7 @@ from redis.exceptions import RedisError
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from cortex import auth, documents, history, locks, memory, schema, storage
+from cortex import auth, documents, flashcards, history, locks, memory, schema, storage
 from langchain.messages import ToolMessage
 from cortex.agent_lg import DECLINED, app as graph
 from cortex.auth import current_user
@@ -97,6 +97,15 @@ class ResumeRequest(BaseModel):
 
 class MemoryRequest(BaseModel):
     text: str = Field(min_length=1, max_length=memory.MAX_LENGTH)
+
+
+class ReviewRequest(BaseModel):
+    rating: int = Field(ge=1, le=4)  # 1 Again, 2 Hard, 3 Good, 4 Easy
+
+
+class CardRequest(BaseModel):
+    front: str = Field(min_length=1, max_length=flashcards.LIMITS["front"])
+    back: str = Field(min_length=1, max_length=flashcards.LIMITS["back"])
 
 
 class DocumentRequest(BaseModel):
@@ -443,6 +452,58 @@ def edit_memory(req: MemoryRequest, memory_id: int = Path(ge=1), user_id: str = 
 def delete_memory(memory_id: int = Path(ge=1), user_id: str = Depends(current_user)) -> None:
     if not memory.delete(user_id, memory_id):
         raise HTTPException(404, "memory not found")
+
+
+def _card(call, *args):
+    '''
+        Runs a flashcard function and turns its refusals into HTTP errors: 404 for an id that is not the user's, 422 for a bad text.
+    '''
+    try:
+        return call(*args)
+    except flashcards.NotFound as e:
+        raise HTTPException(404, str(e))  # also for another user's id
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@api.get("/decks")
+def list_decks(user_id: str = Depends(current_user)) -> dict:
+    return {"items": flashcards.list_decks(user_id)}
+
+
+@api.delete("/decks/{deck_id}", status_code=204)
+def delete_deck(deck_id: uuid.UUID, user_id: str = Depends(current_user)) -> None:
+    if not flashcards.delete_deck(user_id, str(deck_id)):
+        raise HTTPException(404, "There is no deck with that id.")
+
+
+@api.get("/decks/{deck_id}/cards")
+def list_cards(deck_id: uuid.UUID, user_id: str = Depends(current_user)) -> dict:
+    return {"items": _card(flashcards.list_cards, user_id, str(deck_id))}
+
+
+@api.get("/decks/{deck_id}/review")
+def due_cards(deck_id: uuid.UUID, user_id: str = Depends(current_user)) -> dict:
+    '''
+        The cards of the deck that are due now, oldest due first, up to 20.
+    '''
+    return {"items": _card(flashcards.due_cards, user_id, str(deck_id))}
+
+
+@api.post("/cards/{card_id}/review")
+def review_card(req: ReviewRequest, card_id: uuid.UUID, user_id: str = Depends(current_user)) -> dict:
+    return _card(flashcards.review, user_id, str(card_id), req.rating)
+
+
+@api.patch("/cards/{card_id}")
+def edit_card(req: CardRequest, card_id: uuid.UUID, user_id: str = Depends(current_user)) -> dict:
+    return _card(flashcards.update_card, user_id, str(card_id), req.front, req.back)
+
+
+@api.delete("/cards/{card_id}", status_code=204)
+def delete_card(card_id: uuid.UUID, user_id: str = Depends(current_user)) -> None:
+    if not flashcards.delete_card(user_id, str(card_id)):
+        raise HTTPException(404, "There is no card with that id.")
 
 
 @api.get("/documents/{document_id}/download")

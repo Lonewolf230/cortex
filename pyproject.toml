@@ -10,6 +10,7 @@ dependencies = [
     "detect-secrets>=1.5.0",
     "fastapi>=0.166.0",
     "fonttools>=4.69.1",
+    "fsrs>=6.3.4",
     "langchain>=1.4.6",
     "langchain-community>=0.4.2",
     "langchain-openai>=1.7.2",

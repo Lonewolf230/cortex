@@ -219,16 +219,20 @@ def logout(request: Request, response: Response) -> None:
         Ends the session: its refresh token is deleted and its family is revoked, which also stops the access token that is still valid.
         Never fails for the caller: whatever cookies they have are cleared.
     '''
+    # two separate tries: the cookies can each be missing or unusable, and a failure on one must not skip the other
     try:
         if token := request.cookies.get(REFRESH):
             if value := r.getdel(f"rt:{_sha(token)}"):
                 _revoke_family(value.split("|")[1])
+    except RedisError:
+        logger.exception("Could not revoke a session through its refresh token on logout")
+    try:
         if token := request.cookies.get(ACCESS):
             claims = jwt.decode(token, settings.JWT_SECRET.get_secret_value(), algorithms=["HS256"], options={"verify_exp": False})
             if claims.get("fam"):
                 _revoke_family(claims["fam"])
     except (RedisError, jwt.PyJWTError):
-        logger.exception("Could not fully revoke a session on logout")
+        logger.exception("Could not revoke a session through its access token on logout")
     _end_cookies(response)
 
 

@@ -1,4 +1,4 @@
-import type { Config, Conversation, Doc, Memory, Page, SavedMessage, StreamEvent, Upload, User } from './types'
+import type { Card, Config, Conversation, Deck, Doc, Memory, Page, SavedMessage, StreamEvent, Upload, User } from './types'
 
 const BASE = '/api' // Vite forwards this to the FastAPI server (see vite.config.ts)
 
@@ -87,6 +87,16 @@ const memoryBody = (text: string) => ({ method: 'POST', headers: { 'content-type
 export const addMemory = (text: string) => json<Memory>('/memories', memoryBody(text))
 export const editMemory = (id: number, text: string) => json<Memory>(`/memories/${id}`, { ...memoryBody(text), method: 'PATCH' })
 export const deleteMemory = (id: number) => json<void>(`/memories/${id}`, { method: 'DELETE' })
+
+export const listDecks = () => json<{ items: Deck[] }>('/decks').then((r) => r.items)
+export const deleteDeck = (id: string) => json<void>(`/decks/${id}`, { method: 'DELETE' })
+export const listCards = (deckId: string) => json<{ items: Card[] }>(`/decks/${deckId}/cards`).then((r) => r.items)
+export const dueCards = (deckId: string) => json<{ items: Card[] }>(`/decks/${deckId}/review`).then((r) => r.items)
+const post = (method: string, body: unknown) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+/** rating: 1 Again, 2 Hard, 3 Good, 4 Easy. Returns the card with its new due date. */
+export const reviewCard = (id: string, rating: number) => json<Card>(`/cards/${id}/review`, post('POST', { rating }))
+export const editCard = (id: string, front: string, back: string) => json<Card>(`/cards/${id}`, post('PATCH', { front, back }))
+export const deleteCard = (id: string) => json<void>(`/cards/${id}`, { method: 'DELETE' })
 
 /** Two steps: ask the API for a presigned form, then send the file straight to S3. */
 export async function uploadDocument(file: File): Promise<void> {

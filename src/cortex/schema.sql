@@ -57,3 +57,26 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash text NOT NULL,
     created_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- flashcards: a deck is a named group of cards; the scheduler's state for a card (fsrs) is kept whole as json, and its due date is also a column so "what is due" is an index lookup
+CREATE TABLE IF NOT EXISTS decks (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    text NOT NULL,
+    title      text NOT NULL CHECK (length(title) BETWEEN 1 AND 100),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS decks_user_idx ON decks (user_id, created_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS cards (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    deck_id    uuid NOT NULL REFERENCES decks (id) ON DELETE CASCADE,
+    user_id    text NOT NULL,
+    front      text NOT NULL CHECK (length(front) BETWEEN 1 AND 500),
+    back       text NOT NULL CHECK (length(back) BETWEEN 1 AND 1000),
+    source     text NOT NULL DEFAULT '' CHECK (length(source) <= 300),
+    fsrs       jsonb NOT NULL,
+    due        timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS cards_deck_idx ON cards (deck_id, due);
+CREATE INDEX IF NOT EXISTS cards_user_idx ON cards (user_id);
